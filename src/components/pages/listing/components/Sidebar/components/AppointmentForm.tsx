@@ -21,6 +21,7 @@ import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs'
 import Cookies from 'js-cookie'
 import { useRouter } from 'next/navigation'
 import { executeRecaptcha, preloadRecaptcha } from 'utils/recaptcha'
+import { loadContact } from 'utils/savedContact'
 
 import { APIContact } from 'services/API'
 import { useProperty } from 'providers/PropertyProvider'
@@ -35,11 +36,14 @@ import { formatPhoneNumber, formatPhoneNumberAsYouType, sanitizePhoneNumber } fr
 
 
 const getFormData = (profile: any) => {
+    // Signed-in profile first, then what the visitor typed into the registration form on this device.
+    const saved = loadContact()
+    const phone = profile?.phone || saved?.phone
     return {
-        first_name: profile?.fname || '',
-        last_name: profile?.lname || '',
-        email: profile?.email || '',
-        phone: profile?.phone ? formatPhoneNumber(profile.phone) : '',
+        first_name: profile?.fname || saved?.first_name || '',
+        last_name: profile?.lname || saved?.last_name || '',
+        email: profile?.email || saved?.email || '',
+        phone: phone ? formatPhoneNumber(phone) : '',
         date: dayjs().add(1, 'day'),
         time: dayjs().hour(12).minute(0),
         is_open: false,
@@ -81,6 +85,13 @@ const AppointmentForm = () => {
     const validTime = values.is_open || (values.time && values.time.hour() >= 9 && values.time.hour() <= 19)
 
     const formValid = validFirstName && validLastName && validPhone && validEmail && validDate && validTime;
+
+    // When the contact details are already known and valid, show them as one line instead of four fields,
+    // so booking right after registering is a single click. "Change" (or an invalid value) shows the fields.
+    const [editContact, setEditContact] = useState(
+        () => !(validFirstName && validLastName && validPhone && validEmail)
+    )
+    const showContactFields = editContact || (formTouched && !(validFirstName && validLastName && validPhone && validEmail))
 
     const handleSubmit = async () => {
         if (values.hp_website) {
@@ -201,45 +212,60 @@ const AppointmentForm = () => {
                         </Button>
                     </Box>
 
-                    <TextField
-                        fullWidth
-                        name="first_name"
-                        label="First Name"
-                        value={values.first_name}
-                        onChange={handleInputChange}
-                        error={formTouched && !validFirstName}
-                        helperText={formTouched && !validFirstName ? 'Required' : ''}
-                    />
-                    <TextField
-                        fullWidth
-                        name="last_name"
-                        label="Last Name"
-                        value={values.last_name}
-                        onChange={handleInputChange}
-                        error={formTouched && !validLastName}
-                        helperText={formTouched && !validLastName ? 'Required' : ''}
-                    />
-                    <TextField
-                        fullWidth
-                        name="email"
-                        type="email"
-                        label="Email"
-                        value={values.email}
-                        onChange={handleInputChange}
-                        error={formTouched && !validEmail}
-                        helperText={formTouched && !validEmail ? 'Invalid email' : ''}
-                    />
-                    <TextField
-                        fullWidth
-                        type="tel"
-                        name="phone"
-                        label="Phone"
-                        placeholder="+1 (555) 555-1234"
-                        value={values.phone}
-                        onChange={handlePhoneChange}
-                        error={formTouched && !validPhone}
-                        helperText={formTouched && !validPhone ? 'Required' : ''}
-                    />
+                    {showContactFields ? (
+                        <>
+                            <TextField
+                                fullWidth
+                                name="first_name"
+                                label="First Name"
+                                value={values.first_name}
+                                onChange={handleInputChange}
+                                error={formTouched && !validFirstName}
+                                helperText={formTouched && !validFirstName ? 'Required' : ''}
+                            />
+                            <TextField
+                                fullWidth
+                                name="last_name"
+                                label="Last Name"
+                                value={values.last_name}
+                                onChange={handleInputChange}
+                                error={formTouched && !validLastName}
+                                helperText={formTouched && !validLastName ? 'Required' : ''}
+                            />
+                            <TextField
+                                fullWidth
+                                name="email"
+                                type="email"
+                                label="Email"
+                                value={values.email}
+                                onChange={handleInputChange}
+                                error={formTouched && !validEmail}
+                                helperText={formTouched && !validEmail ? 'Invalid email' : ''}
+                            />
+                            <TextField
+                                fullWidth
+                                type="tel"
+                                name="phone"
+                                label="Phone"
+                                placeholder="+1 (555) 555-1234"
+                                value={values.phone}
+                                onChange={handlePhoneChange}
+                                error={formTouched && !validPhone}
+                                helperText={formTouched && !validPhone ? 'Required' : ''}
+                            />
+                        </>
+                    ) : (
+                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+                            <Typography variant="body2" color="text.secondary" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                                Booking as <strong>{joinNonEmpty([values.first_name, values.last_name], ' ')}</strong>
+                                <br />
+                                {values.email} · {values.phone}
+                            </Typography>
+                            <Button size="small" onClick={() => setEditContact(true)} aria-label="Change your contact details">
+                                Change
+                            </Button>
+                        </Box>
+                    )}
 
                     <TextField
                         name="hp_website"

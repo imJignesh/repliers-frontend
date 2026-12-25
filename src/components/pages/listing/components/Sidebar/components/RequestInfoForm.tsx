@@ -8,6 +8,7 @@ import Grid from '@mui/material/Grid2'
 import Cookies from 'js-cookie'
 import { useRouter } from 'next/navigation'
 import { executeRecaptcha, preloadRecaptcha } from 'utils/recaptcha'
+import { saveContact } from 'utils/savedContact'
 
 import { APIContact } from 'services/API'
 import { useProperty } from 'providers/PropertyProvider'
@@ -112,8 +113,10 @@ const RequestInfoForm = () => {
         baths: property?.details?.numBathrooms,
         recaptcha_token
       })
+      // Kept so the "Book a Viewing" form that now replaces this one is already filled in.
+      saveContact({ first_name, last_name, email, phone })
       Cookies.set('rauthenticated', 'true', { expires: 365 })
-      showSnackbar('Thank you! Your request has been sent.', 'success')
+      showSnackbar('Thank you! Your request has been sent. Want to see it in person? Book a viewing below.', 'success')
       router.refresh()
     } catch (e) {
       showSnackbar(extractErrorMessage(e), 'error')
